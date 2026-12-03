@@ -20,6 +20,88 @@ from src.paralelo.main import run_parallel
 from src.secuencial.main import run_sequential
 
 
+def _get_windows_physical_cores() -> str:
+    """Obtiene el número de núcleos físicos usando GetLogicalProcessorInformationEx."""
+    import ctypes
+    import ctypes.wintypes
+
+    kernel32 = ctypes.windll.kernel32
+    length = ctypes.wintypes.DWORD(0)
+    kernel32.GetLogicalProcessorInformationEx(0, None, ctypes.byref(length))
+    if length.value == 0:
+        return "Desconocido"
+
+    buf = (ctypes.c_ubyte * length.value)()
+    if not kernel32.GetLogicalProcessorInformationEx(0, buf, ctypes.byref(length)):
+        return "Desconocido"
+
+    cores = 0
+    offset = 0
+    while offset + 8 <= length.value:
+        size = int.from_bytes(bytes(buf[offset + 4 : offset + 8]), "little")
+        if size == 0:
+            break
+        cores += 1
+        offset += size
+    return str(cores) if cores > 0 else "Desconocido"
+
+
+def get_hardware_info() -> dict[str, str]:
+    """Recopila especificaciones reales del equipo de pruebas usando librería estándar."""
+    processor = platform.processor() or "Desconocido"
+    physical_cores = "Desconocido"
+    ram = "Desconocida"
+
+    if sys.platform == "win32":
+        import ctypes
+        import ctypes.wintypes
+        import winreg
+
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0",
+            ) as key:
+                processor = str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip()
+        except OSError:
+            pass
+
+        try:
+            class _MemoryStatusEx(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.wintypes.DWORD),
+                    ("dwMemoryLoad", ctypes.wintypes.DWORD),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            mem = _MemoryStatusEx()
+            mem.dwLength = ctypes.sizeof(_MemoryStatusEx)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(mem)):
+                ram = f"{mem.ullTotalPhys / 1024**3:.1f} GB"
+        except Exception:
+            pass
+
+        try:
+            physical_cores = _get_windows_physical_cores()
+        except Exception:
+            pass
+
+    return {
+        "system": platform.platform(),
+        "processor": processor,
+        "physical_cores": physical_cores,
+        "logical_cores": str(os.cpu_count() or "Desconocido"),
+        "ram": ram,
+        "python": platform.python_version(),
+    }
+
+
 def measure(fn, runs: int) -> tuple[float, float]:
     times = [fn().elapsed_seconds for _ in range(runs)]
     mean = statistics.mean(times)
@@ -33,7 +115,7 @@ def export_population_dynamics(
     output_path: Path,
 ) -> None:
     """Genera las curvas comparativas sin regulación vs. con prohibición del diclofenaco."""
-    eco_workers = min(4, os.cpu_count() or 1)
+    eco_workers = min(8, os.cpu_count() or 1)
     sin_ban_cfg = SimConfig(
         rows=config.rows,
         cols=config.cols,
@@ -86,26 +168,45 @@ def export_population_dynamics(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Benchmark secuencial vs. paralelo")
-    parser.add_argument("--rows", type=int, default=100)
-    parser.add_argument("--cols", type=int, default=100)
+    parser.add_argument("--rows", type=int, default=150)
+    parser.add_argument("--cols", type=int, default=150)
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--ban-step", type=int, default=20)
+    parser.add_argument("--no-warmup", action="store_true")
     parser.add_argument("--output", type=Path, default=ROOT / "results" / "benchmark.csv")
     parser.add_argument(
         "--ecology-output",
         type=Path,
         default=ROOT / "results" / "population_dynamics.csv",
     )
+    parser.add_argument(
+        "--hardware-output",
+        type=Path,
+        default=ROOT / "results" / "hardware_info.txt",
+    )
     parser.add_argument("--skip-ecology", action="store_true")
     args = parser.parse_args()
 
-    print("=== Entorno de ejecución ===")
-    print(f"Sistema:    {platform.platform()}")
-    print(f"Procesador: {platform.processor() or 'Desconocido'} ({os.cpu_count()} núcleos lógicos)")
-    print(f"Python:     {platform.python_version()}")
-    print(f"Carga:      {args.rows}x{args.cols}, {args.steps} pasos, seed={args.seed}, runs={args.runs}")
+    hw = get_hardware_info()
+    hardware_lines = [
+        "=== Entorno de ejecución ===",
+        f"Sistema:        {hw['system']}",
+        f"Procesador:     {hw['processor']}",
+        f"Núcleos:        {hw['physical_cores']} físicos / {hw['logical_cores']} lógicos",
+        f"Memoria RAM:    {hw['ram']}",
+        f"Python:         {hw['python']}",
+        f"Carga:          {args.rows}x{args.cols}, {args.steps} pasos, seed={args.seed}, runs={args.runs}",
+    ]
+    for line in hardware_lines:
+        print(line)
+
+    args.hardware_output.parent.mkdir(parents=True, exist_ok=True)
+    args.hardware_output.write_text("\n".join(hardware_lines) + "\n", encoding="utf-8")
+
+    if not args.no_warmup:
+        run_parallel(SimConfig(rows=10, cols=10, steps=1, seed=args.seed), workers=1)
 
     config = SimConfig(rows=args.rows, cols=args.cols, steps=args.steps, seed=args.seed)
     rows_out = []

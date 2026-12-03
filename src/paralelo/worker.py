@@ -90,10 +90,10 @@ def worker_loop(
                     return
 
                 sp_counts = {
-                    sp_key: sum(sum(local_old[sp_key][i]) for i in range(r0, r1))
+                    sp_key: sum(map(sum, local_old[sp_key][r0:r1]))
                     for sp_key in SPECIES_KEYS
                 }
-                strip_dirty = sum(sum(local_old["D"][i]) for i in range(r0, r1))
+                strip_dirty = sum(map(sum, local_old["D"][r0:r1]))
                 packet = StepTelemetry(
                     step=t,
                     worker_id=worker_id,

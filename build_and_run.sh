@@ -12,12 +12,12 @@ echo "=== 1/4 Pruebas de equivalencia y modelo ==="
 
 echo ""
 echo "=== 2/4 Demo comparativa: Secuencial vs Paralelo (8 procesos) ==="
-"$PYTHON_BIN" -m src.secuencial.main --rows 100 --cols 100 --steps 100 --seed 42
-"$PYTHON_BIN" -m src.paralelo.main --rows 100 --cols 100 --steps 100 --seed 42 --workers 8
+"$PYTHON_BIN" -m src.secuencial.main --rows 150 --cols 150 --steps 100 --seed 42
+"$PYTHON_BIN" -m src.paralelo.main --rows 150 --cols 150 --steps 100 --seed 42 --workers 8
 
 echo ""
 echo "=== 3/4 Benchmark completo (1, 2, 4 y 8 procesos) ==="
-"$PYTHON_BIN" scripts/benchmark.py --rows 100 --cols 100 --steps 100 --runs 3
+"$PYTHON_BIN" scripts/benchmark.py --rows 150 --cols 150 --steps 100 --runs 3
 
 echo ""
 echo "=== 4/4 Generación de gráficas ==="

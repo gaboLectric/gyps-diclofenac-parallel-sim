@@ -28,7 +28,7 @@ Modela en una grilla espacial $N \times M$ el impacto del diclofenaco veterinari
 ├── tests/
 │   └── test_equivalence.py   # Pruebas del modelo y equivalencia numérica secuencial-paralelo
 └── scripts/
-    ├── benchmark.py          # Mide secuencial y 1, 2, 4, 8 procesos -> results/benchmark.csv y dinámica ecológica
+    ├── benchmark.py          # Mide secuencial y 1, 2, 4, 8 procesos -> results/{benchmark.csv,population_dynamics.csv,hardware_info.txt}
     └── plot_results.py       # Genera tiempo_vs_procesos.png, speedup.png y dinamica_poblacional.png
 ```
 
@@ -42,16 +42,16 @@ build_and_run.bat
 ./build_and_run.sh
 
 # Versión secuencial
-python -m src.secuencial.main --rows 100 --cols 100 --steps 100 --seed 42
+python -m src.secuencial.main --rows 150 --cols 150 --steps 100 --seed 42
 
-# Versión paralela (ej. 8 procesos, opcionalmente exportando telemetría por paso)
-python -m src.paralelo.main --rows 100 --cols 100 --steps 100 --seed 42 --workers 8 --telemetry-csv results/telemetry.csv
+# Versión paralela (ej. 4 procesos, opcionalmente exportando telemetría por paso)
+python -m src.paralelo.main --rows 150 --cols 150 --steps 100 --seed 42 --workers 4 --telemetry-csv results/telemetry.csv
 
 # Pruebas unitarias y de equivalencia
 python -m unittest discover -s tests -v
 
-# Benchmark (secuencial vs. 1, 2, 4 y 8 procesos + dinámica ecológica)
-python scripts/benchmark.py --rows 100 --cols 100 --steps 100 --runs 3
+# Benchmark (secuencial vs. 1, 2, 4 y 8 procesos + dinámica ecológica + hardware)
+python scripts/benchmark.py --rows 150 --cols 150 --steps 100 --runs 5
 
 # Gráficas (requiere matplotlib) -> results/{tiempo_vs_procesos,speedup,dinamica_poblacional}.png
 python scripts/plot_results.py
@@ -79,18 +79,18 @@ El paso `t+1` lee la grilla `t` y escribe otra (doble búfer), por lo que `step_
   - **Sincronización explícita** por paso con `Barrier` y acumulación global protegida con `Lock` + `Value` fuera del bucle interno.
   - **Pipeline Productor-Consumidor** mediante `Queue` acotada hacia un proceso dedicado de telemetría (con exportación opcional a CSV).
 - **11 pruebas automatizadas** en `tests/test_equivalence.py`: reproducibilidad, efecto de prohibición en las 3 especies, consistencia de suma, filas no divisibles, `workers > rows`, `steps = 0`, exportación CSV y equivalencia numérica secuencial-paralelo para 1, 2, 4 y 8 procesos.
-- **Benchmarks y gráficas generadas** (`100x100`, `100` pasos, `--seed 42`, promedio de 3 corridas en Windows 11, CPU `Intel64 Family 6 Model 158 Stepping 9`, 8 núcleos lógicos, Python 3.14.5):
+- **Benchmarks y gráficas generadas** (`150x150`, `100` pasos, `--seed 42`, promedio de 5 corridas con *warmup* en `Windows-11-10.0.26100-SP0`, `Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz`, 4 núcleos físicos / 8 lógicos, `15.9 GB` RAM, Python `3.14.5`):
 
 | Modo | Procesos | Tiempo promedio (s) | Desv. Est. (s) | Speedup | Eficiencia |
 | --- | --- | --- | --- | --- | --- |
-| `secuencial` | 1 | 3.493028 | 0.268234 | 1.00x | 100.0% |
-| `paralelo_1` | 1 | 6.137453 | 0.501765 | 0.57x | 56.9% |
-| `paralelo_2` | 2 | 2.289741 | 0.164892 | 1.53x | 76.3% |
-| `paralelo_4` | 4 | 1.831039 | 0.130739 | 1.91x | 47.7% |
-| `paralelo_8` | 8 | 2.045500 | 0.055123 | 1.71x | 21.3% |
+| `secuencial` | 1 | 7.363411 | 0.583201 | 1.00x | 100.0% |
+| `paralelo_1` | 1 | 7.117530 | 0.308641 | 1.03x | 103.5% |
+| `paralelo_2` | 2 | 3.854334 | 0.108677 | 1.91x | 95.5% |
+| `paralelo_4` | 4 | 2.843005 | 0.100252 | 2.59x | 64.8% |
+| `paralelo_8` | 8 | 3.380443 | 0.164038 | 2.18x | 27.2% |
 
-- Resultado ecológico de referencia (`100x100`, `100` pasos, `--seed 42`): sin prohibición quedan `1,221.0` buitres (`G.bengalensis=548.7`, `G.indicus=416.9`, `G.tenuirostris=255.3`); con `--ban-step 20`, se recuperan a `122,783.5` (`G.bengalensis=67,590.0`, `G.indicus=36,853.6`, `G.tenuirostris=18,339.8`).
-- Gráficas generadas en `results/`: `tiempo_vs_procesos.png`, `speedup.png` y `dinamica_poblacional.png`.
+- Resultado ecológico de referencia (`150x150`, `100` pasos, `--seed 42`): sin prohibición quedan `2,745.6` buitres (`G.bengalensis=1231.6`, `G.indicus=940.7`, `G.tenuirostris=573.2`); con `--ban-step 20`, se recuperan a `276,127.5` (`G.bengalensis=151852.4`, `G.indicus=83077.4`, `G.tenuirostris=41197.7`).
+- Salidas generadas en `results/`: `benchmark.csv`, `population_dynamics.csv`, `hardware_info.txt`, `tiempo_vs_procesos.png`, `speedup.png` y `dinamica_poblacional.png`.
 
 ## Qué sigue
 
