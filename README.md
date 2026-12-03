@@ -48,3 +48,33 @@ python3 scripts/benchmark.py --rows 100 --cols 100 --steps 50 --runs 3
 python3 scripts/plot_results.py
 ```
 
+
+## Modelo (resumen)
+
+Grilla toroidal; cada celda guarda ganado, carroña limpia, carroña contaminada y buitres. En cada paso:
+
+1. Parte del ganado muere y se vuelve carroña (contaminada según `treatment_rate`).
+2. Los buitres comen; mueren en proporción a la carroña contaminada que hay.
+3. La carroña se degrada y los buitres nacen (crecimiento logístico).
+4. Parte de los buitres se reparte entre las 8 celdas vecinas.
+
+Con `--ban-step N` se prohíbe el diclofenaco desde el paso N. Parámetros en `src/model.py`.
+El paso `t+1` lee la grilla `t` y escribe otra (doble búfer), así `step_rows` se podrá repartir por franjas en la versión paralela.
+
+
+## Lo ya realizado
+
+- Estructura del repo y scripts de benchmark/gráficas (listos para leer secuencial y paralelo).
+- Modelo ecológico y versión **secuencial** funcionando, con semilla reproducible.
+- Pruebas: reproducibilidad con la misma semilla, la prohibición mejora la población y equivalencia secuencial-paralelo.
+- Resultado de referencia (100x100, 100 pasos, ~1.1 s): sin prohibición quedan ~676 buitres; con `--ban-step 20`, ~95,700.
+
+## Qué sigue
+
+- Versión **paralela**: hoy `src/paralelo/main.py` solo llama a la secuencial. Falta repartir `step_rows` por franjas entre procesos.
+- Medir secuencial vs. 1, 2, 4 y 8 procesos (speedup y eficiencia) y generar las gráficas.
+- Documento PDF y presentación.
+
+## Visión
+
+La grilla se divide en franjas de filas, una por proceso (`multiprocessing`). Todos leen la grilla del paso `t` y escriben en otra (doble búfer), así no hay condiciones de carrera entre celdas. Una `Barrier` al final de cada paso evita que alguien avance antes de tiempo. Cada proceso manda métricas por paso a una `Queue` que consume un proceso aparte (productor-consumidor). El resultado paralelo debe ser idéntico al secuencial con la misma semilla; así se justifica el speedup medido.
