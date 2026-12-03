@@ -1,0 +1,2 @@
+# Dependencias opcionales solo para generar gráficas (el simulador usa la librería estándar)
+matplotlib>=3.8
