@@ -51,12 +51,12 @@ python3 scripts/plot_results.py
 
 ## Modelo (resumen)
 
-Grilla toroidal; cada celda guarda ganado, carroña limpia, carroña contaminada y buitres. En cada paso:
+Grilla toroidal; cada celda guarda ganado, carroña limpia, carroña contaminada y las tres especies de buitres del género *Gyps* (*Gyps bengalensis*, *Gyps indicus* y *Gyps tenuirostris*), cada una con parámetros diferenciados (apetito, letalidad por diclofenaco, natalidad, capacidad de carga y dispersión). En cada paso:
 
 1. Parte del ganado muere y se vuelve carroña (contaminada según `treatment_rate`).
-2. Los buitres comen; mueren en proporción a la carroña contaminada que hay.
-3. La carroña se degrada y los buitres nacen (crecimiento logístico).
-4. Parte de los buitres se reparte entre las 8 celdas vecinas.
+2. Las tres especies compiten por la carroña disponible; mueren por gota visceral en proporción a la fracción contaminada y a su letalidad específica.
+3. La carroña se degrada y cada especie crece logísticamente hasta su capacidad de carga.
+4. Parte de cada población se reparte entre las 8 celdas vecinas.
 
 Con `--ban-step N` se prohíbe el diclofenaco desde el paso N. Parámetros en `src/model.py`.
 El paso `t+1` lee la grilla `t` y escribe otra (doble búfer), así `step_rows` se podrá repartir por franjas en la versión paralela.
@@ -65,9 +65,9 @@ El paso `t+1` lee la grilla `t` y escribe otra (doble búfer), así `step_rows` 
 ## Lo ya realizado
 
 - Estructura del repo y scripts de benchmark/gráficas (listos para leer secuencial y paralelo).
-- Modelo ecológico y versión **secuencial** funcionando, con semilla reproducible.
-- Pruebas: reproducibilidad con la misma semilla, la prohibición mejora la población y equivalencia secuencial-paralelo.
-- Resultado de referencia (100x100, 100 pasos, ~1.1 s): sin prohibición quedan ~676 buitres; con `--ban-step 20`, ~95,700.
+- Modelo ecológico de 3 especies y versión **secuencial** funcionando, con semilla reproducible y registro de mortalidad por diclofenaco.
+- Pruebas: reproducibilidad con la misma semilla, la prohibición mejora las 3 especies, consistencia de totales y equivalencia secuencial-paralelo.
+- Resultado de referencia (100x100, 100 pasos, `--seed 42`, ~4.1 s): sin prohibición quedan ~1,221.0 buitres (`G.bengalensis=548.7`, `G.indicus=416.9`, `G.tenuirostris=255.3`); con `--ban-step 20`, ~122,783.5 (`G.bengalensis=67590.0`, `G.indicus=36853.6`, `G.tenuirostris=18339.8`).
 
 ## Qué sigue
 
