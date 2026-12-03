@@ -3,28 +3,28 @@
 import argparse
 import time
 
-from src.model import SimConfig, SimResult
+from src.model import SimConfig, SimResult, init_grid, new_state, step_rows
 
 
 def run_sequential(config: SimConfig) -> SimResult:
-    """Ejecuta la simulación de forma secuencial.
+    """Un solo hilo recorre toda la grilla en cada paso (doble búfer: old -> new)."""
+    cattle, old = init_grid(config)
+    new = new_state(config)
+    history = []
 
-    TODO (Integrante 1):
-    - Inicializar grilla (rows x cols) con ganado, carroña limpia/contaminada y buitres usando config.seed.
-    - Simular `config.steps` pasos con doble búfer (grid_lectura -> grid_escritura).
-    - Aplicar dinámica ecológica y política de prohibición en `config.diclofenac_ban_step`.
-    """
     start = time.perf_counter()
-
-    # Placeholder inicial para validar estructura y benchmarks
-    total_cells = config.rows * config.cols
+    for t in range(config.steps):
+        step_rows(cattle, old, new, config, t, 0, config.rows)
+        old, new = new, old
+        history.append(sum(map(sum, old["V"])))
     elapsed = time.perf_counter() - start
 
     return SimResult(
         elapsed_seconds=elapsed,
-        total_vultures=float(total_cells),
-        total_cattle=float(total_cells * 10),
-        contaminated_carcasses=0.0,
+        total_vultures=history[-1] if history else sum(map(sum, old["V"])),
+        total_cattle=sum(map(sum, cattle)),
+        contaminated_carcasses=sum(map(sum, old["D"])),
+        vultures_history=history,
     )
 
 

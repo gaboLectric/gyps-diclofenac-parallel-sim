@@ -7,6 +7,18 @@ from src.paralelo.main import run_parallel
 from src.secuencial.main import run_sequential
 
 
+class TestModel(unittest.TestCase):
+    def test_same_seed_is_reproducible(self) -> None:
+        config = SimConfig(rows=20, cols=20, steps=10, seed=7)
+        self.assertEqual(run_sequential(config).vultures_history, run_sequential(config).vultures_history)
+
+    def test_ban_helps_vultures(self) -> None:
+        base = SimConfig(rows=20, cols=20, steps=100, treatment_rate=0.5)
+        sin_ban = run_sequential(base)
+        con_ban = run_sequential(SimConfig(**{**base.__dict__, "diclofenac_ban_step": 20}))
+        self.assertGreater(con_ban.total_vultures, sin_ban.total_vultures)
+
+
 class TestEquivalence(unittest.TestCase):
     def test_sequential_matches_parallel(self) -> None:
         config = SimConfig(rows=20, cols=20, steps=10, seed=123)

@@ -4,6 +4,7 @@ import argparse
 import time
 
 from src.model import SimConfig, SimResult
+from src.secuencial.main import run_sequential
 
 
 def run_parallel(config: SimConfig, workers: int = 4) -> SimResult:
@@ -18,18 +19,8 @@ def run_parallel(config: SimConfig, workers: int = 4) -> SimResult:
     if workers < 1:
         raise ValueError("workers debe ser >= 1")
 
-    start = time.perf_counter()
-
-    # Placeholder inicial para validar estructura, pruebas y benchmarks
-    total_cells = config.rows * config.cols
-    elapsed = time.perf_counter() - start
-
-    return SimResult(
-        elapsed_seconds=elapsed,
-        total_vultures=float(total_cells),
-        total_cattle=float(total_cells * 10),
-        contaminated_carcasses=0.0,
-    )
+    # Placeholder: todavía corre en secuencial hasta implementar el motor paralelo
+    return run_sequential(config)
 
 
 def parse_args() -> argparse.Namespace:
