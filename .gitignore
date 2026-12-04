@@ -15,3 +15,5 @@ results/
 # Resultados de referencia por equipo (sí se versionan)
 !docs/resultados/
 !docs/resultados/**
+!docs/assets/
+!docs/assets/**

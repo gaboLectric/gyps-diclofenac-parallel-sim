@@ -19,6 +19,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = ROOT / "results"
 DOCS_DIR = ROOT / "docs"
+ASSETS_DIR = DOCS_DIR / "assets"
 MACHINES_DIR = DOCS_DIR / "resultados"
 DEFAULT_PDF = DOCS_DIR / "Informe_Tecnico_Gyps_Paralelo.pdf"
 
@@ -33,10 +34,10 @@ COURSE_NAME = "Programación Paralela y Concurrente"
 PROFESSOR_NAME = "Zeus Gutiérrez Cobián"
 INSTITUTION_NAME = "Universidad de Guadalajara"
 CENTER_NAME = "Centro Universitario de Ciencias Exactas e Ingenierías (CUCEI)"
-DELIVERY_DATE = "4 de diciembre de 2026"
+DELIVERY_DATE = "4 de Diciembre de 2026"
 MEMBERS: list[tuple[str, str, str]] = [
     ("Rogelio Valdez Cuevas", "219468684", "Modelo de 3 especies, motor paralelo, pruebas y benchmark"),
-    ("Gabriel Isaí Alcaraz Suárez", "[Pendiente]", "Arquitectura inicial, modelo ecológico y versión secuencial"),
+    ("Gabriel Isaí Alcaraz Suarez", "219417867", "Arquitectura inicial, modelo ecológico y versión secuencial"),
     ("Erick Saúl Padilla", "[Pendiente]", "Documentación técnica, análisis y presentación oral"),
 ]
 
@@ -112,8 +113,9 @@ def _read_lines(rel_path: str, start: int, end: int) -> str:
 def _image_data_uri(path: Path) -> str:
     if not path.exists():
         raise FileNotFoundError(f"No se encontró la imagen requerida: {path}")
+    mime = "image/jpeg" if path.suffix.lower() in (".jpg", ".jpeg") else "image/png"
     encoded = base64.b64encode(path.read_bytes()).decode("ascii")
-    return f"data:image/png;base64,{encoded}"
+    return f"data:{mime};base64,{encoded}"
 
 
 def _load_hardware_info(path: Path) -> dict[str, str]:
@@ -394,6 +396,9 @@ def build_html() -> str:
     bench_mac = _load_benchmark_rows(MACHINES_DIR / "macos-m1" / "benchmark.csv")
     eco_start, eco_end = _load_ecology_endpoints(RESULTS_DIR / "population_dynamics.csv")
 
+    img_cover_bg = _image_data_uri(ASSETS_DIR / "portada_fondo.jpeg")
+    img_cover_escudo = _image_data_uri(ASSETS_DIR / "escudo_udg.png")
+    img_cover_leon = _image_data_uri(ASSETS_DIR / "leon.png")
     img_compare = _image_data_uri(MACHINES_DIR / "comparacion_maquinas.png")
     img_ecology = _image_data_uri(RESULTS_DIR / "dinamica_poblacional.png")
 
@@ -421,12 +426,11 @@ def build_html() -> str:
 
     members_rows_html = "\n".join(
         f"""
-        <tr>
-          <td>{html.escape(name)}</td>
-          <td class="mono">{html.escape(code)}</td>
-          <td>{html.escape(role)}</td>
-        </tr>"""
-        for name, code, role in MEMBERS
+    <tr>
+      <td colspan="3"><strong>Nombre:</strong> {html.escape(name)}</td>
+      <td><strong>Código:</strong> {html.escape(code)}</td>
+    </tr>"""
+        for name, code, _role in MEMBERS
     )
 
     def bench_table(rows: list[dict[str, str]]) -> str:
@@ -502,100 +506,70 @@ def build_html() -> str:
     padding: 0;
   }}
 
-  /* Portada */
+  /* Portada (mismo formato que las prácticas) */
   .cover-page {{
     height: 11in;
     width: 8.5in;
-    padding: 1.9cm 2.2cm 1.8cm 2.2cm;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    background: linear-gradient(180deg, #1B365D 0%, #1B365D 18%, #FFFFFF 18%, #FFFFFF 100%);
+    padding: 0.55in 0.9in 0.4in 0.9in;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    font-family: "Times New Roman", "Liberation Serif", Times, serif;
+    color: #000;
+    text-align: center;
     page-break-after: always;
   }}
 
-  .cover-header {{
-    color: #FFFFFF;
-  }}
-
-  .cover-inst {{
-    font-size: 13pt;
+  .cover-page .uni {{
+    font-size: 27pt;
+    font-variant: small-caps;
     font-weight: 700;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    margin-bottom: 4pt;
+    border-bottom: 3pt solid #000;
+    padding-bottom: 6pt;
+    margin: 0 0 8pt 0;
   }}
 
-  .cover-center {{
-    font-size: 10.5pt;
-    color: #CBD5E1;
-  }}
-
-  .cover-main {{
-    margin-top: 1.2cm;
-  }}
-
-  .cover-badge {{
-    display: inline-block;
-    background: #ECFDF5;
-    color: #0F766E;
-    border: 1px solid #99F6E4;
-    font-size: 9pt;
-    font-weight: 700;
-    padding: 4pt 10pt;
-    border-radius: 4pt;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 14pt;
-  }}
-
-  .cover-title {{
-    font-size: 21pt;
-    line-height: 1.25;
-    font-weight: 800;
-    color: #0F172A;
-    margin: 0 0 12pt 0;
-  }}
-
-  .cover-subtitle {{
+  .cover-page .cucei {{
     font-size: 11pt;
-    color: #475569;
-    margin: 0 0 22pt 0;
-    border-left: 3.5pt solid #0F766E;
-    padding-left: 10pt;
-  }}
-
-  .cover-meta-grid {{
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10pt;
-    background: #F8FAFC;
-    border: 1px solid #CBD5E1;
-    border-radius: 6pt;
-    padding: 12pt 14pt;
-    margin-bottom: 18pt;
-  }}
-
-  .cover-meta-label {{
-    font-size: 8.2pt;
-    text-transform: uppercase;
-    color: #64748B;
     font-weight: 700;
+    text-transform: uppercase;
+    margin: 0 0 8pt 0;
   }}
 
-  .cover-meta-val {{
-    font-size: 10.2pt;
-    color: #0F172A;
-    font-weight: 600;
+  .cover-page .dept {{
+    font-size: 13pt;
+    margin: 0 0 14pt 0;
   }}
 
-  .cover-footer {{
-    border-top: 1px solid #CBD5E1;
-    padding-top: 10pt;
-    display: flex;
-    justify-content: space-between;
-    font-size: 9.5pt;
-    color: #475569;
+  .cover-page .escudo {{
+    width: 2.4in;
+    display: block;
+    margin: 0 auto 6pt auto;
+  }}
+
+  .cover-page .carrera {{
+    font-size: 16pt;
+    margin: 0 0 14pt 0;
+  }}
+
+  .cover-table {{
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 10.5pt;
+    margin: 0;
+  }}
+
+  .cover-table td {{
+    border: 1px solid #000;
+    padding: 4pt 6pt;
+    vertical-align: top;
+    background: transparent;
+  }}
+
+  .cover-page .leon {{
+    width: 1.2in;
+    display: block;
+    margin: 14pt auto 0 auto;
   }}
 
   /* Encabezados y cuerpo */
@@ -812,57 +786,32 @@ def build_html() -> str:
 <body>
 
 <!-- ==================== PORTADA ==================== -->
-<section class="cover-page">
-  <div class="cover-header">
-    <div class="cover-inst">{html.escape(INSTITUTION_NAME)}</div>
-    <div class="cover-center">{html.escape(CENTER_NAME)}</div>
-  </div>
+<section class="cover-page" style="background-image:url('{img_cover_bg}')">
+  <div class="uni">Universidad de Guadalajara</div>
+  <div class="cucei">{html.escape(CENTER_NAME.split(" (")[0])}</div>
+  <div class="dept">Departamento de Innovación Basada en la Información y el Conocimiento</div>
+  <img class="escudo" src="{img_cover_escudo}" alt="Escudo de la Universidad de Guadalajara">
+  <div class="carrera">Ingeniería en Computación</div>
 
-  <div class="cover-main">
-    <div class="cover-badge">Documento Técnico · Proyecto Final</div>
-    <h1 class="cover-title" style="border:none; margin-top:0;">{html.escape(PROJECT_TITLE)}</h1>
-    <p class="cover-subtitle">
-      Arquitectura multiproceso en Python con descomposición de dominio, doble búfer en memoria compartida,
-      sincronización por barrera y pipeline Productor-Consumidor para eludir el GIL.
-    </p>
+  <table class="cover-table">
+    {members_rows_html}
+    <tr>
+      <td colspan="2"><strong>Nombre de la clase:</strong> P. P. y Concurrente</td>
+      <td colspan="2"><strong>Nombre del profesor:</strong> Mtro. Zeus Cobián</td>
+    </tr>
+    <tr>
+      <td colspan="3"><strong>Atributos de la competencia:</strong><br>Diseñar, implementar y probar algoritmos paralelos y concurrentes</td>
+      <td><strong>Actividad:</strong><br>Proyecto Final</td>
+    </tr>
+    <tr>
+      <td colspan="4"><strong>Proyecto:</strong> {html.escape(PROJECT_TITLE)}</td>
+    </tr>
+    <tr>
+      <td colspan="4"><strong>Fecha:</strong> {html.escape(DELIVERY_DATE)}</td>
+    </tr>
+  </table>
 
-    <div class="cover-meta-grid">
-      <div>
-        <div class="cover-meta-label">Materia</div>
-        <div class="cover-meta-val">{html.escape(COURSE_NAME)}</div>
-      </div>
-      <div>
-        <div class="cover-meta-label">Profesor</div>
-        <div class="cover-meta-val">{html.escape(PROFESSOR_NAME)}</div>
-      </div>
-      <div>
-        <div class="cover-meta-label">Repositorio</div>
-        <div class="cover-meta-val mono">gyps-diclofenac-parallel-sim</div>
-      </div>
-      <div>
-        <div class="cover-meta-label">Fecha de Entrega</div>
-        <div class="cover-meta-val">{html.escape(DELIVERY_DATE)}</div>
-      </div>
-    </div>
-
-    <table>
-      <thead>
-        <tr>
-          <th>Integrante</th>
-          <th>Código</th>
-          <th>Responsabilidad Principal</th>
-        </tr>
-      </thead>
-      <tbody>
-        {members_rows_html}
-      </tbody>
-    </table>
-  </div>
-
-  <div class="cover-footer">
-    <span>Guadalajara, Jalisco, México</span>
-    <span>Python 3.14.5 · Formato de citas: APA 7.ª edición</span>
-  </div>
+  <img class="leon" src="{img_cover_leon}" alt="Logo">
 </section>
 
 <!-- ==================== 1. INTRODUCCIÓN ==================== -->
