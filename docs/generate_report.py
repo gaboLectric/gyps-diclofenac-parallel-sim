@@ -19,6 +19,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = ROOT / "results"
 DOCS_DIR = ROOT / "docs"
+MACHINES_DIR = DOCS_DIR / "resultados"
 DEFAULT_PDF = DOCS_DIR / "Informe_Tecnico_Gyps_Paralelo.pdf"
 
 # =============================================================================
@@ -72,6 +73,37 @@ Resultados guardados en ...\\results\\benchmark.csv
 Dinámica ecológica guardada en ...\\results\\population_dynamics.csv (sin_ban=2745.6, con_ban@20=276127.5)"""
 
 
+CLI_CAPTURE_MAC_TEXT = """$ python -m unittest discover -s tests -v
+...
+Ran 11 tests in 1.321s
+
+OK
+
+$ python -m src.secuencial.main --rows 150 --cols 150 --steps 100 --seed 42
+[Secuencial] grilla=150x150 pasos=100 tiempo=2.7670s buitres=2745.6 (G.bengalensis=1231.6 G.indicus=940.7 G.tenuirostris=573.2)
+
+$ python -m src.paralelo.main --rows 150 --cols 150 --steps 100 --seed 42 --workers 4
+[Paralelo x4] grilla=150x150 pasos=100 tiempo=0.9177s buitres=2745.6 (G.bengalensis=1231.6 G.indicus=940.7 G.tenuirostris=573.2)
+
+$ python -m src.paralelo.main --rows 150 --cols 150 --steps 100 --seed 42 --workers 8
+[Paralelo x8] grilla=150x150 pasos=100 tiempo=0.9268s buitres=2745.6 (G.bengalensis=1231.6 G.indicus=940.7 G.tenuirostris=573.2)
+
+$ python scripts/benchmark.py --rows 150 --cols 150 --steps 100 --runs 5
+=== Entorno de ejecución ===
+Sistema:        macOS-27.2.1-arm64-arm-64bit-Mach-O
+Procesador:     Apple M1
+Núcleos:        8 físicos / 8 lógicos
+Memoria RAM:    16.0 GB
+Python:         3.14.8
+Carga:          150x150, 100 pasos, seed=42, runs=5
+
+  secuencial   workers=1  t=2.816198s ± 0.026728s  S=1.00x  E=100.0%
+  paralelo_1   workers=1  t=2.910954s ± 0.019999s  S=0.97x  E=96.7%
+  paralelo_2   workers=2  t=1.551880s ± 0.008796s  S=1.81x  E=90.7%
+  paralelo_4   workers=4  t=0.939911s ± 0.024694s  S=3.00x  E=74.9%
+  paralelo_8   workers=8  t=0.936751s ± 0.017537s  S=3.01x  E=37.6%"""
+
+
 def _read_lines(rel_path: str, start: int, end: int) -> str:
     lines = (ROOT / rel_path).read_text(encoding="utf-8").splitlines()
     return "\n".join(lines[start - 1 : end])
@@ -118,6 +150,7 @@ def _find_headless_browser() -> Path:
         Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
         Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
         Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+        Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
     ]
     for candidate in candidates:
         if candidate.exists():
@@ -354,26 +387,37 @@ def _flow_svg() -> str:
 
 
 def build_html() -> str:
-    hw = _load_hardware_info(RESULTS_DIR / "hardware_info.txt")
-    bench_rows = _load_benchmark_rows(RESULTS_DIR / "benchmark.csv")
+    # Resultados por máquina: docs/resultados/<máquina>/ (la ecología es idéntica en ambas)
+    hw_win = _load_hardware_info(MACHINES_DIR / "windows-i7" / "hardware_info.txt")
+    hw_mac = _load_hardware_info(MACHINES_DIR / "macos-m1" / "hardware_info.txt")
+    bench_win = _load_benchmark_rows(MACHINES_DIR / "windows-i7" / "benchmark.csv")
+    bench_mac = _load_benchmark_rows(MACHINES_DIR / "macos-m1" / "benchmark.csv")
     eco_start, eco_end = _load_ecology_endpoints(RESULTS_DIR / "population_dynamics.csv")
 
-    img_time = _image_data_uri(RESULTS_DIR / "tiempo_vs_procesos.png")
-    img_speedup = _image_data_uri(RESULTS_DIR / "speedup.png")
+    img_compare = _image_data_uri(MACHINES_DIR / "comparacion_maquinas.png")
     img_ecology = _image_data_uri(RESULTS_DIR / "dinamica_poblacional.png")
 
     snippet_main = html.escape(_read_lines("src/paralelo/main.py", 58, 126))
     snippet_worker = html.escape(_read_lines("src/paralelo/worker.py", 65, 113))
     snippet_telemetry = html.escape(_read_lines("src/paralelo/telemetry.py", 75, 125))
     cli_capture = html.escape(CLI_CAPTURE_TEXT)
+    cli_capture_mac = html.escape(CLI_CAPTURE_MAC_TEXT)
 
-    # Cálculos dinámicos exactos desde benchmark.csv
-    row_by_mode = {r["modo"]: r for r in bench_rows}
-    t_seq = float(row_by_mode["secuencial"]["tiempo_promedio_s"])
-    s_p4 = float(row_by_mode["paralelo_4"]["speedup"])
-    s_p8 = float(row_by_mode["paralelo_8"]["speedup"])
-    gamma_p4 = ((1.0 / s_p4) - 0.25) / 0.75
-    s_max_amdahl = 1.0 / gamma_p4 if gamma_p4 > 0 else 0.0
+    # Cálculos dinámicos exactos desde benchmark.csv de cada máquina
+    def amdahl(rows: list[dict[str, str]]) -> tuple[dict[str, dict[str, str]], float, float]:
+        by_mode = {r["modo"]: r for r in rows}
+        s4 = float(by_mode["paralelo_4"]["speedup"])
+        gamma = ((1.0 / s4) - 0.25) / 0.75
+        return by_mode, gamma, (1.0 / gamma if gamma > 0 else 0.0)
+
+    mode_win, gamma_win, smax_win = amdahl(bench_win)
+    mode_mac, gamma_mac, smax_mac = amdahl(bench_mac)
+    t_seq_win = float(mode_win["secuencial"]["tiempo_promedio_s"])
+    t_seq_mac = float(mode_mac["secuencial"]["tiempo_promedio_s"])
+    s_win = {n: float(mode_win[f"paralelo_{n}"]["speedup"]) for n in (1, 2, 4, 8)}
+    s_mac = {n: float(mode_mac[f"paralelo_{n}"]["speedup"]) for n in (1, 2, 4, 8)}
+    e_mac = {n: float(mode_mac[f"paralelo_{n}"]["eficiencia_pct"]) for n in (1, 2, 4, 8)}
+    t_mac = {n: float(mode_mac[f"paralelo_{n}"]["tiempo_promedio_s"]) for n in (1, 2, 4, 8)}
 
     members_rows_html = "\n".join(
         f"""
@@ -385,8 +429,9 @@ def build_html() -> str:
         for name, code, role in MEMBERS
     )
 
-    bench_table_rows_html = "\n".join(
-        f"""
+    def bench_table(rows: list[dict[str, str]]) -> str:
+        return "\n".join(
+            f"""
         <tr>
           <td class="mono">{html.escape(r['modo'])}</td>
           <td class="num">{html.escape(r['workers'])}</td>
@@ -395,8 +440,11 @@ def build_html() -> str:
           <td class="num"><strong>{float(r['speedup']):.2f}x</strong></td>
           <td class="num">{float(r['eficiencia_pct']):.1f}%</td>
         </tr>"""
-        for r in bench_rows
-    )
+            for r in rows
+        )
+
+    bench_table_win_html = bench_table(bench_win)
+    bench_table_mac_html = bench_table(bench_mac)
 
     collapse_pct = (1.0 - eco_end["sin_ban_total"] / eco_start["sin_ban_total"]) * 100.0
     recovery_ratio = eco_end["con_ban_total"] / eco_end["sin_ban_total"]
@@ -1132,21 +1180,48 @@ def build_html() -> str:
   <pre>{cli_capture}</pre>
 </div>
 
+<div class="terminal">
+  <div class="terminal-bar">macOS Terminal (Apple M1) — Ejecución verificada en repositorio</div>
+  <pre>{cli_capture_mac}</pre>
+</div>
+
 <!-- ==================== 5. EVALUACIÓN DEL DESEMPEÑO ==================== -->
 <h1>5. Evaluación del Desempeño</h1>
 
 <h2>5.1 Hardware de Pruebas y Metodología Experimental</h2>
 <p>
-  Todas las mediciones se realizaron sobre el mismo equipo físico en condiciones controladas:
-  <strong>{html.escape(hw.get('Procesador', 'Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz'))}</strong>
-  ({html.escape(hw.get('Núcleos', '4 físicos / 8 lógicos'))}),
-  <strong>{html.escape(hw.get('Memoria RAM', '15.9 GB'))}</strong> de RAM, sistema operativo
-  <code>{html.escape(hw.get('Sistema', 'Windows-11-10.0.26100-SP0'))}</code> y Python
-  <code>{html.escape(hw.get('Python', '3.14.5'))}</code>.
+  Las mediciones se realizaron en <strong>dos equipos</strong> con la misma carga y la misma semilla, para
+  comparar cómo escala el mismo programa en arquitecturas distintas:
+</p>
+<table>
+  <thead>
+    <tr><th>Equipo</th><th>Procesador</th><th>Núcleos</th><th>RAM</th><th>Sistema</th><th>Python</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>A</strong></td>
+      <td>{html.escape(hw_win.get('Procesador', ''))}</td>
+      <td>{html.escape(hw_win.get('Núcleos', ''))}</td>
+      <td>{html.escape(hw_win.get('Memoria RAM', ''))}</td>
+      <td class="mono">{html.escape(hw_win.get('Sistema', ''))}</td>
+      <td class="mono">{html.escape(hw_win.get('Python', ''))}</td>
+    </tr>
+    <tr>
+      <td><strong>B</strong></td>
+      <td>{html.escape(hw_mac.get('Procesador', ''))}</td>
+      <td>{html.escape(hw_mac.get('Núcleos', ''))} (4 de rendimiento + 4 de eficiencia)</td>
+      <td>{html.escape(hw_mac.get('Memoria RAM', ''))}</td>
+      <td class="mono">{html.escape(hw_mac.get('Sistema', ''))}</td>
+      <td class="mono">{html.escape(hw_mac.get('Python', ''))}</td>
+    </tr>
+  </tbody>
+</table>
+<p>
   Se utilizó la grilla de <code>150 &times; 150</code> celdas durante <code>100</code> pasos con semilla fija
-  <code>seed=42</code>, ejecutando un calentamiento previo (<em>warmup</em>) de 1 paso para estabilizar la
-  caché de arranque en Windows y promediando <strong>5 corridas</strong> independientes por cada configuración
-  (Secuencial puro y Paralelo con 1, 2, 4 y 8 procesos).
+  <code>seed=42</code>, un calentamiento previo (<em>warmup</em>) de 1 paso y el promedio de
+  <strong>5 corridas</strong> independientes por configuración (secuencial puro y paralelo con 1, 2, 4 y 8
+  procesos). En ambos equipos el resultado ecológico es idéntico (misma población final), lo que confirma que
+  el modelo es determinista y portable.
 </p>
 
 <div class="formula-box">
@@ -1158,6 +1233,7 @@ def build_html() -> str:
 </div>
 
 <h2>5.2 Resultados Cuantitativos de Rendimiento y Gráficas</h2>
+<h3>Equipo A — {html.escape(hw_win.get('Procesador', ''))}</h3>
 <table>
   <thead>
     <tr>
@@ -1170,18 +1246,30 @@ def build_html() -> str:
     </tr>
   </thead>
   <tbody>
-    {bench_table_rows_html}
+    {bench_table_win_html}
   </tbody>
 </table>
 
-<figure class="fig-narrow">
-  <img src="{img_time}" alt="Tiempo de ejecución vs número de procesos">
-  <figcaption>Figura 3. Tiempo promedio de ejecución (± desviación estándar) frente al número de procesos respecto a la línea base secuencial ({t_seq:.2f} s).</figcaption>
-</figure>
+<h3>Equipo B — {html.escape(hw_mac.get('Procesador', ''))}</h3>
+<table>
+  <thead>
+    <tr>
+      <th>Configuración</th>
+      <th class="num">Procesos (N)</th>
+      <th class="num">Tiempo Promedio (s)</th>
+      <th class="num">Desv. Est. &sigma; (s)</th>
+      <th class="num">Speedup S(N)</th>
+      <th class="num">Eficiencia E(N)</th>
+    </tr>
+  </thead>
+  <tbody>
+    {bench_table_mac_html}
+  </tbody>
+</table>
 
-<figure class="fig-narrow">
-  <img src="{img_speedup}" alt="Speedup real vs ideal">
-  <figcaption>Figura 4. Speedup real observado frente al límite lineal ideal (y = x), con etiquetas de aceleración y eficiencia porcentual.</figcaption>
+<figure>
+  <img src="{img_compare}" alt="Comparación de tiempo y speedup entre equipos">
+  <figcaption>Figura 3. Tiempo promedio (± desviación estándar, izquierda) y speedup frente al ideal lineal (derecha) en ambos equipos. Bases secuenciales: A = {t_seq_win:.2f} s, B = {t_seq_mac:.2f} s.</figcaption>
 </figure>
 
 <h2>5.3 Dinámica Poblacional Ecológica (Sin Regulación vs. Prohibición)</h2>
@@ -1234,47 +1322,61 @@ def build_html() -> str:
 
 <figure>
   <img src="{img_ecology}" alt="Curva de dinámica poblacional ecológica">
-  <figcaption>Figura 5. Evolución temporal total (izquierda) y por especie (derecha) comparando el escenario con diclofenaco activo frente a su prohibición en el paso 20.</figcaption>
+  <figcaption>Figura 4. Evolución temporal total (izquierda) y por especie (derecha) comparando el escenario con diclofenaco activo frente a su prohibición en el paso 20.</figcaption>
 </figure>
 
 <h2>5.4 Análisis Crítico mediante la Ley de Amdahl y Hardware</h2>
 <ul>
   <li>
-    <strong>Fracción secuencial efectiva (&gamma;):</strong> tomando el punto óptimo de 4 procesos
-    (<em>S</em>(4) = <strong>{s_p4:.2f}x</strong>) sobre los 4 núcleos físicos reales, la Ley de Amdahl
-    (Amdahl, 1967) arroja una fracción no paralelizable efectiva
-    &gamma; &approx; <strong>{gamma_p4 * 100:.1f}&nbsp;%</strong>, imponiendo una cota asintótica teórica
-    de <em>S</em><sub>máx</sub> &approx; <strong>{s_max_amdahl:.2f}x</strong> para esta carga. Esta
-    fracción agrupa la inicialización determinista del RNG, el costo de creación de procesos con
-    <code>spawn</code> en Windows (~0.38&nbsp;s con 1–4 procesos y ~0.58&nbsp;s con 8), la copia inicial a
-    memoria compartida, las 100 esperas en <code>Barrier</code> y la agregación de telemetría.
+    <strong>Fracción secuencial efectiva (&gamma;):</strong> con el speedup de 4 procesos
+    (<em>S</em>(4) = <strong>{s_win[4]:.2f}x</strong> en A y <strong>{s_mac[4]:.2f}x</strong> en B) la Ley de
+    Amdahl (Amdahl, 1967) da &gamma; &approx; <strong>{gamma_win * 100:.1f}&nbsp;%</strong> en A y
+    <strong>{gamma_mac * 100:.1f}&nbsp;%</strong> en B, es decir, una cota de
+    <em>S</em><sub>m&aacute;x</sub> &approx; <strong>{smax_win:.2f}x</strong> y <strong>{smax_mac:.2f}x</strong>.
+    Esa fracción agrupa la creación de procesos con <code>spawn</code> (en Windows ~0.38&nbsp;s con 1&ndash;4
+    procesos y ~0.58&nbsp;s con 8), la copia inicial a memoria compartida, las 100 esperas en
+    <code>Barrier</code> y la agregación de telemetría. En B pesa más porque el cómputo es más corto
+    ({t_seq_mac:.2f}&nbsp;s secuencial), así que el costo fijo es una parte mayor del total.
   </li>
   <li>
     <strong>Escalado en 1 y 2 procesos:</strong> con 1 proceso paralelo se obtuvo <em>S</em>(1) =
-    <strong>1.03x</strong> (7.12&nbsp;s vs. 7.36&nbsp;s secuencial; variación dentro de la desviación estándar
-    &sigma; = 0.58&nbsp;s de la corrida secuencial), mientras que con 2 procesos se alcanzó <em>S</em>(2) =
-    <strong>1.91x</strong> con una eficiencia sobresaliente del <strong>95.5&nbsp;%</strong>.
+    <strong>{s_win[1]:.2f}x</strong> en A y <strong>{s_mac[1]:.2f}x</strong> en B (la sobrecarga de coordinación
+    queda dentro de la desviación estándar o es menor al 5&nbsp;%). Con 2 procesos se alcanzó
+    <em>S</em>(2) = <strong>{s_win[2]:.2f}x</strong> en A y <strong>{s_mac[2]:.2f}x</strong> en B, con
+    eficiencias de 95.5&nbsp;% y {e_mac[2]:.1f}&nbsp;%.
   </li>
   <li>
-    <strong>Degradación al pasar de 4 a 8 procesos:</strong> el rendimiento máximo ocurrió en 4 procesos
-    (2.84&nbsp;s, <em>S</em> = <strong>{s_p4:.2f}x</strong>) y retrocedió ligeramente en 8 procesos (3.38&nbsp;s,
-    <em>S</em> = <strong>{s_p8:.2f}x</strong>, eficiencia 27.2&nbsp;%). Esto concuerda directamente con la
-    topología del procesador Intel Core i7-7700HQ, que posee exactamente <strong>4 núcleos físicos</strong> y
-    8 hilos lógicos mediante <em>Hyper-Threading</em>: al duplicar los <em>workers</em> de 4 a 8 no se añaden
-    unidades de cómputo reales completas, sino que compiten por las mismas canalizaciones y cachés L1/L2,
-    mientras el costo fijo de <code>spawn</code> y la sincronización de 8 participantes en barrera aumentan.
+    <strong>De 4 a 8 procesos en el equipo A:</strong> el máximo ocurre con 4 procesos (2.84&nbsp;s,
+    <em>S</em> = {s_win[4]:.2f}x) y baja con 8 (3.38&nbsp;s, <em>S</em> = {s_win[8]:.2f}x, eficiencia
+    27.2&nbsp;%). El Intel Core i7-7700HQ tiene <strong>4 núcleos físicos</strong> y 8 hilos lógicos por
+    <em>Hyper-Threading</em>: al duplicar los <em>workers</em> no se añaden unidades de cómputo completas, sino
+    que compiten por las mismas canalizaciones y cachés, mientras el costo de <code>spawn</code> y la barrera de
+    8 participantes aumentan.
+  </li>
+  <li>
+    <strong>De 4 a 8 procesos en el equipo B:</strong> el tiempo se queda igual
+    ({t_mac[4]:.2f}&nbsp;s con 4 y {t_mac[8]:.2f}&nbsp;s con 8, <em>S</em> = {s_mac[4]:.2f}x contra {s_mac[8]:.2f}x) y la
+    eficiencia cae a {e_mac[8]:.1f}&nbsp;%. El M1 tiene 8 núcleos físicos, pero 4 son de rendimiento y 4 de
+    eficiencia: el reparto en franjas iguales hace que la barrera espere al proceso más lento, de modo que los
+    núcleos de eficiencia no suman aceleración. A diferencia de A, aquí 8 procesos no empeoran el tiempo.
+  </li>
+  <li>
+    <strong>Comparación entre equipos:</strong> B es ~{t_seq_win / t_seq_mac:.1f} veces más rápido en
+    secuencial ({t_seq_mac:.2f}&nbsp;s contra {t_seq_win:.2f}&nbsp;s) y alcanza más speedup con 4 procesos
+    ({s_mac[4]:.2f}x contra {s_win[4]:.2f}x). En ambos equipos pasar de 4 a 8 procesos no mejora el
+    tiempo, y 4 coincide con el número de núcleos "fuertes" de cada uno.
   </li>
 </ul>
 
 <!-- ==================== 6. CONCLUSIONES ==================== -->
 <h1>6. Conclusiones</h1>
 <p>
-  El proyecto cumplió satisfactoriamente con todos los requisitos técnicos, ecológicos y experimentales del
-  curso. Desde el punto de vista computacional, se demostró que es posible eludir el GIL de CPython y obtener
-  aceleración real de hasta <strong>2.59x</strong> (reduciendo el tiempo de ejecución de 7.36&nbsp;s a
-  2.84&nbsp;s) combinando descomposición de dominio sobre memoria compartida, intercambio mínimo de halos
-  tras una barrera estricta y un pipeline Productor-Consumidor desacoplado, manteniendo exactamente la misma
-  precisión numérica que el modelo secuencial en las 11 pruebas automatizadas.
+  El proyecto cumplió con los requisitos técnicos, ecológicos y experimentales del curso. Se eludió el GIL de
+  CPython y se obtuvo aceleración real: hasta <strong>{s_win[4]:.2f}x</strong> en el equipo A (de
+  {t_seq_win:.2f}&nbsp;s a 2.84&nbsp;s) y hasta <strong>{s_mac[4]:.2f}x</strong> en el equipo B (de
+  {t_seq_mac:.2f}&nbsp;s a {t_mac[4]:.2f}&nbsp;s), combinando descomposición de dominio sobre memoria
+  compartida, intercambio mínimo de halos tras una barrera y un pipeline Productor-Consumidor, con exactamente
+  los mismos resultados numéricos que el modelo secuencial en las 11 pruebas automatizadas y en ambos equipos.
 </p>
 <p>
   En el plano de ingeniería de software, la medición empírica permitió identificar que el acceso directo por

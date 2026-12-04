@@ -1,0 +1,7 @@
+=== Entorno de ejecución ===
+Sistema:        macOS-27.2.1-arm64-arm-64bit-Mach-O
+Procesador:     Apple M1
+Núcleos:        8 físicos / 8 lógicos
+Memoria RAM:    16.0 GB
+Python:         3.14.8
+Carga:          150x150, 100 pasos, seed=42, runs=5

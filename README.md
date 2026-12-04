@@ -29,7 +29,8 @@ Modela en una grilla espacial $N \times M$ el impacto del diclofenaco veterinari
 │   └── test_equivalence.py   # Pruebas del modelo y equivalencia numérica secuencial-paralelo
 └── scripts/
     ├── benchmark.py          # Mide secuencial y 1, 2, 4, 8 procesos -> results/{benchmark.csv,population_dynamics.csv,hardware_info.txt}
-    └── plot_results.py       # Genera tiempo_vs_procesos.png, speedup.png y dinamica_poblacional.png
+    ├── plot_results.py       # Genera tiempo_vs_procesos.png, speedup.png y dinamica_poblacional.png
+    └── compare_machines.py   # Compara docs/resultados/*/benchmark.csv de cada equipo
 ```
 
 ## Ejecución
@@ -76,7 +77,7 @@ El paso `t+1` lee la grilla `t` y escribe otra (doble búfer), por lo que `step_
 - Modelo de 3 especies de *Gyps* y versión secuencial, con semilla reproducible.
 - Versión paralela con `multiprocessing`: franjas de filas en memoria compartida con doble búfer, `Barrier` por paso, `Lock` para la mortalidad global y una `Queue` hacia un proceso de telemetría.
 - 11 pruebas, incluida la equivalencia numérica secuencial-paralelo con 1, 2, 4 y 8 procesos.
-- Benchmark y gráficas con `build_and_run.sh` (resultados en `results/`, que no se versiona). La tabla de tiempos, speedup y eficiencia está en `docs/Informe_Tecnico_Gyps_Paralelo.pdf`.
+- Benchmark y gráficas con `build_and_run.sh` (resultados en `results/`, que no se versiona). Los resultados de referencia de cada equipo (i7-7700HQ en Windows y Apple M1 en macOS) están en `docs/resultados/` y la tabla comparativa en `docs/Informe_Tecnico_Gyps_Paralelo.pdf`.
 
 ## Pendiente
 

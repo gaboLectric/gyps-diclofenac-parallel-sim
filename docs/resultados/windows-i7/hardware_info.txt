@@ -1,0 +1,7 @@
+=== Entorno de ejecución ===
+Sistema:        Windows-11-10.0.26100-SP0
+Procesador:     Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+Núcleos:        4 físicos / 8 lógicos
+Memoria RAM:    15.9 GB
+Python:         3.14.5
+Carga:          150x150, 100 pasos, seed=42, runs=5
