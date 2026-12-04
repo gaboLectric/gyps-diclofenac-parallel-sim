@@ -11,6 +11,7 @@ import argparse
 import base64
 import csv
 import html
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -26,10 +27,7 @@ DEFAULT_PDF = DOCS_DIR / "Informe_Tecnico_Gyps_Paralelo.pdf"
 # =============================================================================
 # Configuración editable de portada (actualiza los códigos cuando estén listos)
 # =============================================================================
-PROJECT_TITLE = (
-    "Simulación Ecológica Paralela del Impacto del Diclofenaco Veterinario "
-    "en Poblaciones de Buitres del Género Gyps"
-)
+PROJECT_TITLE = "Simulación Paralela del Impacto del Diclofenaco en Buitres Gyps"
 COURSE_NAME = "Programación Paralela y Concurrente"
 PROFESSOR_NAME = "Zeus Gutiérrez Cobián"
 INSTITUTION_NAME = "Universidad de Guadalajara"
@@ -110,6 +108,53 @@ def _read_lines(rel_path: str, start: int, end: int) -> str:
     return "\n".join(lines[start - 1 : end])
 
 
+_CONTROL = {"if", "elif", "else", "for", "while", "try", "except", "finally", "with", "return", "raise",
+            "import", "from", "yield", "break", "continue", "pass", "assert"}
+_KEYWORDS = {"def", "class", "lambda", "not", "and", "or", "in", "is", "as", "None", "True", "False",
+             "global", "nonlocal", "del", "async", "await"}
+_BUILTINS = {"len", "range", "sum", "min", "max", "print", "int", "float", "str", "list", "dict", "set",
+             "tuple", "enumerate", "zip", "isinstance", "super", "open", "map", "sorted", "abs"}
+_TOKEN = re.compile(
+    r"(?P<com>\#[^\n]*)|(?P<str>[rbfRBF]{0,2}(?:\"\"\"[\s\S]*?\"\"\"|'\'\'[\s\S]*?\'\'\'|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'))"
+    r"|(?P<num>\b\d[\d_]*\.?\d*(?:[eE][+-]?\d+)?\b)|(?P<id>[A-Za-z_]\w*)"
+)
+
+
+def highlight_python(code: str) -> str:
+    """Colorea código Python con la paleta de VS Code Dark+ (sin dependencias)."""
+    out: list[str] = []
+    pos = 0
+    prev_word = ""
+    for m in _TOKEN.finditer(code):
+        out.append(html.escape(code[pos:m.start()]))
+        text, kind = m.group(), m.lastgroup
+        esc = html.escape(text)
+        if kind == "com":
+            out.append(f'<span class="tk-com">{esc}</span>')
+        elif kind == "str":
+            out.append(f'<span class="tk-str">{esc}</span>')
+        elif kind == "num":
+            out.append(f'<span class="tk-num">{esc}</span>')
+        else:
+            after = code[m.end():m.end() + 1]
+            if text in _CONTROL:
+                out.append(f'<span class="tk-ctl">{esc}</span>')
+            elif text in _KEYWORDS:
+                out.append(f'<span class="tk-kw">{esc}</span>')
+            elif prev_word == "class" or (text[:1].isupper() and after == "("):
+                out.append(f'<span class="tk-cls">{esc}</span>')
+            elif prev_word == "def" or after == "(" or text in _BUILTINS:
+                out.append(f'<span class="tk-fn">{esc}</span>')
+            elif text in ("self", "cls"):
+                out.append(f'<span class="tk-kw">{esc}</span>')
+            else:
+                out.append(f'<span class="tk-var">{esc}</span>')
+        prev_word = text
+        pos = m.end()
+    out.append(html.escape(code[pos:]))
+    return "".join(out)
+
+
 def _image_data_uri(path: Path) -> str:
     if not path.exists():
         raise FileNotFoundError(f"No se encontró la imagen requerida: {path}")
@@ -184,94 +229,94 @@ def _architecture_svg() -> str:
 
   <!-- Coordinador -->
   <rect x="24" y="18" width="712" height="58" rx="8" fill="#1B365D"/>
-  <text x="380" y="42" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif">
+  <text x="380" y="42" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">
     Proceso Coordinador (src/paralelo/main.py — contexto spawn)
   </text>
-  <text x="380" y="61" text-anchor="middle" fill="#CBD5E1" font-size="10.5" font-family="Segoe UI, Arial, sans-serif">
+  <text x="380" y="61" text-anchor="middle" fill="#CBD5E1" font-size="10.5" font-family="Times New Roman, Liberation Serif, Times, serif">
     Inicializa grilla (seed) · Particiona filas [r0, r1) · Crea SharedMemory, Barrier, Queue, Lock/Value · Recolecta SimResult y hace unlink()
   </text>
 
   <!-- Memoria Compartida -->
   <rect x="24" y="96" width="215" height="196" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
-  <text x="131" y="117" text-anchor="middle" fill="#1E3A8A" font-size="12" font-weight="700" font-family="Segoe UI, Arial, sans-serif">
+  <text x="131" y="117" text-anchor="middle" fill="#1E3A8A" font-size="12" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">
     Memoria Compartida
   </text>
-  <text x="131" y="132" text-anchor="middle" fill="#3B82F6" font-size="9.5" font-family="Segoe UI, Arial, sans-serif">
+  <text x="131" y="132" text-anchor="middle" fill="#3B82F6" font-size="9.5" font-family="Times New Roman, Liberation Serif, Times, serif">
     SharedGridBuffers (float64)
   </text>
 
   <rect x="38" y="144" width="187" height="34" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
-  <text x="131" y="159" text-anchor="middle" fill="#1E293B" font-size="10.5" font-weight="600" font-family="Segoe UI, Arial, sans-serif">Capa Ganado (cattle)</text>
-  <text x="131" y="172" text-anchor="middle" fill="#64748B" font-size="9" font-family="Segoe UI, Arial, sans-serif">Solo lectura durante T pasos</text>
+  <text x="131" y="159" text-anchor="middle" fill="#1E293B" font-size="10.5" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">Capa Ganado (cattle)</text>
+  <text x="131" y="172" text-anchor="middle" fill="#64748B" font-size="9" font-family="Times New Roman, Liberation Serif, Times, serif">Solo lectura durante T pasos</text>
 
   <rect x="38" y="186" width="187" height="44" rx="5" fill="#DBEAFE" stroke="#60A5FA"/>
-  <text x="131" y="204" text-anchor="middle" fill="#1E3A8A" font-size="10.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">Búfer A (Lectura / Paso t)</text>
-  <text x="131" y="219" text-anchor="middle" fill="#1E40AF" font-size="9" font-family="Segoe UI, Arial, sans-serif">3 especies Gyps + C + D</text>
+  <text x="131" y="204" text-anchor="middle" fill="#1E3A8A" font-size="10.5" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">Búfer A (Lectura / Paso t)</text>
+  <text x="131" y="219" text-anchor="middle" fill="#1E40AF" font-size="9" font-family="Times New Roman, Liberation Serif, Times, serif">3 especies Gyps + C + D</text>
 
   <rect x="38" y="238" width="187" height="44" rx="5" fill="#E0F2FE" stroke="#0284C7"/>
-  <text x="131" y="256" text-anchor="middle" fill="#0C4A6E" font-size="10.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">Búfer B (Escritura / Halos)</text>
-  <text x="131" y="271" text-anchor="middle" fill="#0369A1" font-size="9" font-family="Segoe UI, Arial, sans-serif">Intercambio O(1) tras Barrier</text>
+  <text x="131" y="256" text-anchor="middle" fill="#0C4A6E" font-size="10.5" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">Búfer B (Escritura / Halos)</text>
+  <text x="131" y="271" text-anchor="middle" fill="#0369A1" font-size="9" font-family="Times New Roman, Liberation Serif, Times, serif">Intercambio O(1) tras Barrier</text>
 
   <!-- Workers Pool -->
   <rect x="268" y="96" width="234" height="196" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
-  <text x="385" y="117" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700" font-family="Segoe UI, Arial, sans-serif">
+  <text x="385" y="117" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">
     Pool de Workers (Descomposición)
   </text>
 
   <rect x="282" y="128" width="150" height="32" rx="5" fill="#F1F5F9" stroke="#64748B"/>
-  <text x="357" y="143" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="600" font-family="Segoe UI, Arial, sans-serif">Worker 0: Franja [0, r1)</text>
-  <text x="357" y="155" text-anchor="middle" fill="#475569" font-size="8.5" font-family="Segoe UI, Arial, sans-serif">Doble búfer local + halos</text>
+  <text x="357" y="143" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">Worker 0: Franja [0, r1)</text>
+  <text x="357" y="155" text-anchor="middle" fill="#475569" font-size="8.5" font-family="Times New Roman, Liberation Serif, Times, serif">Doble búfer local + halos</text>
 
   <rect x="282" y="166" width="150" height="32" rx="5" fill="#F1F5F9" stroke="#64748B"/>
-  <text x="357" y="181" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="600" font-family="Segoe UI, Arial, sans-serif">Worker 1: Franja [r1, r2)</text>
-  <text x="357" y="193" text-anchor="middle" fill="#475569" font-size="8.5" font-family="Segoe UI, Arial, sans-serif">Ejecuta step_rows() sin GIL</text>
+  <text x="357" y="181" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">Worker 1: Franja [r1, r2)</text>
+  <text x="357" y="193" text-anchor="middle" fill="#475569" font-size="8.5" font-family="Times New Roman, Liberation Serif, Times, serif">Ejecuta step_rows() sin GIL</text>
 
-  <text x="357" y="211" text-anchor="middle" fill="#64748B" font-size="11" font-weight="700" font-family="Segoe UI, Arial, sans-serif">. . .</text>
+  <text x="357" y="211" text-anchor="middle" fill="#64748B" font-size="11" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">. . .</text>
 
   <rect x="282" y="218" width="150" height="32" rx="5" fill="#F1F5F9" stroke="#64748B"/>
-  <text x="357" y="233" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="600" font-family="Segoe UI, Arial, sans-serif">Worker P-1: Franja [rk, N)</text>
-  <text x="357" y="245" text-anchor="middle" fill="#475569" font-size="8.5" font-family="Segoe UI, Arial, sans-serif">Publica filas borde r0, r1-1</text>
+  <text x="357" y="233" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">Worker P-1: Franja [rk, N)</text>
+  <text x="357" y="245" text-anchor="middle" fill="#475569" font-size="8.5" font-family="Times New Roman, Liberation Serif, Times, serif">Publica filas borde r0, r1-1</text>
 
   <!-- Barrera Vertical -->
   <rect x="444" y="128" width="44" height="122" rx="6" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
-  <text x="466" y="176" text-anchor="middle" fill="#92400E" font-size="10" font-weight="700" font-family="Segoe UI, Arial, sans-serif">Barrier</text>
-  <text x="466" y="191" text-anchor="middle" fill="#B45309" font-size="8.5" font-family="Segoe UI, Arial, sans-serif">(P)</text>
-  <text x="466" y="208" text-anchor="middle" fill="#92400E" font-size="8" font-family="Segoe UI, Arial, sans-serif">Paso t</text>
+  <text x="466" y="176" text-anchor="middle" fill="#92400E" font-size="10" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">Barrier</text>
+  <text x="466" y="191" text-anchor="middle" fill="#B45309" font-size="8.5" font-family="Times New Roman, Liberation Serif, Times, serif">(P)</text>
+  <text x="466" y="208" text-anchor="middle" fill="#92400E" font-size="8" font-family="Times New Roman, Liberation Serif, Times, serif">Paso t</text>
 
   <!-- Lock + Value -->
   <rect x="278" y="257" width="214" height="27" rx="5" fill="#FFF7ED" stroke="#EA580C"/>
-  <text x="385" y="274" text-anchor="middle" fill="#9A3412" font-size="8.8" font-weight="600" font-family="Segoe UI, Arial, sans-serif">
+  <text x="385" y="274" text-anchor="middle" fill="#9A3412" font-size="8.8" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">
     deaths_lock + Value('d') · Suma mortalidad final
   </text>
 
   <!-- Productor-Consumidor -->
   <rect x="530" y="96" width="206" height="196" rx="8" fill="#ECFDF5" stroke="#0F766E" stroke-width="1.5"/>
-  <text x="633" y="117" text-anchor="middle" fill="#065F46" font-size="12" font-weight="700" font-family="Segoe UI, Arial, sans-serif">
+  <text x="633" y="117" text-anchor="middle" fill="#065F46" font-size="12" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">
     Pipeline Telemetría
   </text>
-  <text x="633" y="132" text-anchor="middle" fill="#0F766E" font-size="9.5" font-family="Segoe UI, Arial, sans-serif">
+  <text x="633" y="132" text-anchor="middle" fill="#0F766E" font-size="9.5" font-family="Times New Roman, Liberation Serif, Times, serif">
     Patrón Productor-Consumidor
   </text>
 
   <rect x="544" y="144" width="178" height="44" rx="5" fill="#FFFFFF" stroke="#14B8A6"/>
-  <text x="633" y="162" text-anchor="middle" fill="#0F172A" font-size="10.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">telemetry_queue</text>
-  <text x="633" y="177" text-anchor="middle" fill="#0F766E" font-size="9" font-family="Segoe UI, Arial, sans-serif">Cola acotada · StepTelemetry</text>
+  <text x="633" y="162" text-anchor="middle" fill="#0F172A" font-size="10.5" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">telemetry_queue</text>
+  <text x="633" y="177" text-anchor="middle" fill="#0F766E" font-size="9" font-family="Times New Roman, Liberation Serif, Times, serif">Cola acotada · StepTelemetry</text>
 
   <rect x="544" y="204" width="178" height="44" rx="5" fill="#CCFBF1" stroke="#0D9488"/>
-  <text x="633" y="222" text-anchor="middle" fill="#134E4A" font-size="10.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">Proceso Consumidor</text>
-  <text x="633" y="237" text-anchor="middle" fill="#0F766E" font-size="9" font-family="Segoe UI, Arial, sans-serif">Ordena por paso y worker_id</text>
+  <text x="633" y="222" text-anchor="middle" fill="#134E4A" font-size="10.5" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">Proceso Consumidor</text>
+  <text x="633" y="237" text-anchor="middle" fill="#0F766E" font-size="9" font-family="Times New Roman, Liberation Serif, Times, serif">Ordena por paso y worker_id</text>
 
   <rect x="544" y="257" width="178" height="27" rx="5" fill="#FFFFFF" stroke="#0D9488"/>
-  <text x="633" y="274" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="600" font-family="Segoe UI, Arial, sans-serif">
+  <text x="633" y="274" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">
     result_queue + CSV opcional
   </text>
 
   <!-- Pie explicativo -->
   <rect x="24" y="310" width="712" height="54" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
-  <text x="380" y="331" text-anchor="middle" fill="#1E293B" font-size="10.5" font-weight="600" font-family="Segoe UI, Arial, sans-serif">
+  <text x="380" y="331" text-anchor="middle" fill="#1E293B" font-size="10.5" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">
     Control de Errores y Fugas: abort_event + barrier.abort() evitan interbloqueos si un proceso falla;
   </text>
-  <text x="380" y="349" text-anchor="middle" fill="#475569" font-size="10" font-family="Segoe UI, Arial, sans-serif">
+  <text x="380" y="349" text-anchor="middle" fill="#475569" font-size="10" font-family="Times New Roman, Liberation Serif, Times, serif">
     cada worker libera explícitamente sus memoryview (.release()) antes de close(), y el padre hace unlink() tras join().
   </text>
 
@@ -306,16 +351,16 @@ def _flow_svg() -> str:
 
   <!-- Cabeceras de carriles -->
   <rect x="20" y="16" width="145" height="34" rx="6" fill="#1B365D"/>
-  <text x="92" y="37" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" font-family="Segoe UI, Arial, sans-serif">Coordinador</text>
+  <text x="92" y="37" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">Coordinador</text>
 
   <rect x="200" y="16" width="155" height="34" rx="6" fill="#334155"/>
-  <text x="277" y="37" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" font-family="Segoe UI, Arial, sans-serif">Worker k ([r0, r1))</text>
+  <text x="277" y="37" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">Worker k ([r0, r1))</text>
 
   <rect x="390" y="16" width="155" height="34" rx="6" fill="#334155"/>
-  <text x="467" y="37" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" font-family="Segoe UI, Arial, sans-serif">Worker k+1 ([r1, r2))</text>
+  <text x="467" y="37" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">Worker k+1 ([r1, r2))</text>
 
   <rect x="580" y="16" width="160" height="34" rx="6" fill="#0F766E"/>
-  <text x="660" y="37" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" font-family="Segoe UI, Arial, sans-serif">Consumidor Telemetría</text>
+  <text x="660" y="37" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">Consumidor Telemetría</text>
 
   <!-- Líneas de vida -->
   <line x1="92" y1="50" x2="92" y2="380" stroke="#94A3B8" stroke-dasharray="4,4"/>
@@ -325,49 +370,49 @@ def _flow_svg() -> str:
 
   <!-- Fase 1: Spawn y attach -->
   <rect x="24" y="64" width="136" height="30" rx="5" fill="#DBEAFE" stroke="#2563EB"/>
-  <text x="92" y="83" text-anchor="middle" fill="#1E3A8A" font-size="9.5" font-weight="600" font-family="Segoe UI, Arial, sans-serif">SharedMemory + spawn()</text>
+  <text x="92" y="83" text-anchor="middle" fill="#1E3A8A" font-size="9.5" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">SharedMemory + spawn()</text>
   <line x1="160" y1="79" x2="274" y2="79" stroke="#1E293B" stroke-width="1.3" marker-end="url(#arr-b)"/>
   <line x1="160" y1="79" x2="464" y2="79" stroke="#1E293B" stroke-width="1.3" marker-end="url(#arr-b)"/>
   <line x1="160" y1="79" x2="657" y2="79" stroke="#0F766E" stroke-width="1.3" marker-end="url(#arr-g)"/>
 
   <!-- Bucle t -->
   <rect x="184" y="102" width="560" height="176" rx="8" fill="none" stroke="#64748B" stroke-dasharray="5,3" stroke-width="1.2"/>
-  <text x="194" y="117" fill="#334155" font-size="9.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">Para cada paso t = 0 .. T - 1:</text>
+  <text x="194" y="117" fill="#334155" font-size="9.5" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">Para cada paso t = 0 .. T - 1:</text>
 
   <!-- Cómputo paralelo -->
   <rect x="205" y="125" width="144" height="32" rx="5" fill="#FFFFFF" stroke="#475569"/>
-  <text x="277" y="139" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="600" font-family="Segoe UI, Arial, sans-serif">1. step_rows() local</text>
-  <text x="277" y="151" text-anchor="middle" fill="#64748B" font-size="8.5" font-family="Segoe UI, Arial, sans-serif">+ copia bordes a new_shm</text>
+  <text x="277" y="139" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">1. step_rows() local</text>
+  <text x="277" y="151" text-anchor="middle" fill="#64748B" font-size="8.5" font-family="Times New Roman, Liberation Serif, Times, serif">+ copia bordes a new_shm</text>
 
   <rect x="395" y="125" width="144" height="32" rx="5" fill="#FFFFFF" stroke="#475569"/>
-  <text x="467" y="139" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="600" font-family="Segoe UI, Arial, sans-serif">1. step_rows() local</text>
-  <text x="467" y="151" text-anchor="middle" fill="#64748B" font-size="8.5" font-family="Segoe UI, Arial, sans-serif">+ copia bordes a new_shm</text>
+  <text x="467" y="139" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">1. step_rows() local</text>
+  <text x="467" y="151" text-anchor="middle" fill="#64748B" font-size="8.5" font-family="Times New Roman, Liberation Serif, Times, serif">+ copia bordes a new_shm</text>
 
   <!-- Barrera -->
   <rect x="198" y="167" width="350" height="26" rx="5" fill="#FEF3C7" stroke="#D97706" stroke-width="1.4"/>
-  <text x="373" y="184" text-anchor="middle" fill="#92400E" font-size="10" font-weight="700" font-family="Segoe UI, Arial, sans-serif">
+  <text x="373" y="184" text-anchor="middle" fill="#92400E" font-size="10" font-weight="700" font-family="Times New Roman, Liberation Serif, Times, serif">
     2. barrier.wait() — Sincronización obligatoria al final del paso t
   </text>
 
   <!-- Swap + halos -->
   <rect x="205" y="203" width="144" height="30" rx="5" fill="#E0F2FE" stroke="#0284C7"/>
-  <text x="277" y="222" text-anchor="middle" fill="#0C4A6E" font-size="9" font-weight="600" font-family="Segoe UI, Arial, sans-serif">3. Swap búfer + lee halos</text>
+  <text x="277" y="222" text-anchor="middle" fill="#0C4A6E" font-size="9" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">3. Swap búfer + lee halos</text>
 
   <rect x="395" y="203" width="144" height="30" rx="5" fill="#E0F2FE" stroke="#0284C7"/>
-  <text x="467" y="222" text-anchor="middle" fill="#0C4A6E" font-size="9" font-weight="600" font-family="Segoe UI, Arial, sans-serif">3. Swap búfer + lee halos</text>
+  <text x="467" y="222" text-anchor="middle" fill="#0C4A6E" font-size="9" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">3. Swap búfer + lee halos</text>
 
   <!-- Telemetría a Queue -->
   <line x1="349" y1="252" x2="582" y2="252" stroke="#0F766E" stroke-width="1.4" marker-end="url(#arr-g)"/>
   <line x1="539" y1="262" x2="582" y2="262" stroke="#0F766E" stroke-width="1.4" marker-end="url(#arr-g)"/>
-  <text x="425" y="248" text-anchor="middle" fill="#0F766E" font-size="8.5" font-weight="600" font-family="Segoe UI, Arial, sans-serif">4. telemetry_queue.put(StepTelemetry)</text>
+  <text x="425" y="248" text-anchor="middle" fill="#0F766E" font-size="8.5" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">4. telemetry_queue.put(StepTelemetry)</text>
 
   <rect x="585" y="236" width="150" height="34" rx="5" fill="#CCFBF1" stroke="#0D9488"/>
-  <text x="660" y="251" text-anchor="middle" fill="#134E4A" font-size="9" font-weight="600" font-family="Segoe UI, Arial, sans-serif">Agrupa por paso t</text>
-  <text x="660" y="263" text-anchor="middle" fill="#0F766E" font-size="8.5" font-family="Segoe UI, Arial, sans-serif">y escribe CSV (opcional)</text>
+  <text x="660" y="251" text-anchor="middle" fill="#134E4A" font-size="9" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">Agrupa por paso t</text>
+  <text x="660" y="263" text-anchor="middle" fill="#0F766E" font-size="8.5" font-family="Times New Roman, Liberation Serif, Times, serif">y escribe CSV (opcional)</text>
 
   <!-- Cierre y consolidación -->
   <rect x="205" y="292" width="334" height="26" rx="5" fill="#FFF7ED" stroke="#EA580C"/>
-  <text x="372" y="309" text-anchor="middle" fill="#9A3412" font-size="9.5" font-weight="600" font-family="Segoe UI, Arial, sans-serif">
+  <text x="372" y="309" text-anchor="middle" fill="#9A3412" font-size="9.5" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">
     5. with deaths_lock: shared_total_deaths.value += local_deaths
   </text>
 
@@ -375,15 +420,15 @@ def _flow_svg() -> str:
   <line x1="467" y1="318" x2="158" y2="335" stroke="#1E293B" stroke-width="1.3" marker-end="url(#arr-b)"/>
 
   <rect x="24" y="330" width="136" height="44" rx="5" fill="#DBEAFE" stroke="#2563EB"/>
-  <text x="92" y="346" text-anchor="middle" fill="#1E3A8A" font-size="9" font-weight="600" font-family="Segoe UI, Arial, sans-serif">workers.join() → put(None)</text>
-  <text x="92" y="360" text-anchor="middle" fill="#1E3A8A" font-size="8.5" font-family="Segoe UI, Arial, sans-serif">get(summary) → unlink()</text>
+  <text x="92" y="346" text-anchor="middle" fill="#1E3A8A" font-size="9" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">workers.join() → put(None)</text>
+  <text x="92" y="360" text-anchor="middle" fill="#1E3A8A" font-size="8.5" font-family="Times New Roman, Liberation Serif, Times, serif">get(summary) → unlink()</text>
 
   <line x1="160" y1="344" x2="582" y2="344" stroke="#0F766E" stroke-width="1.3" marker-end="url(#arr-g)"/>
   <line x1="585" y1="362" x2="163" y2="362" stroke="#0F766E" stroke-width="1.3" marker-end="url(#arr-g)"/>
 
   <rect x="585" y="332" width="150" height="38" rx="5" fill="#ECFDF5" stroke="#0F766E"/>
-  <text x="660" y="348" text-anchor="middle" fill="#065F46" font-size="9" font-weight="600" font-family="Segoe UI, Arial, sans-serif">Recibe None → envía</text>
-  <text x="660" y="361" text-anchor="middle" fill="#0F766E" font-size="8.5" font-family="Segoe UI, Arial, sans-serif">TelemetrySummary</text>
+  <text x="660" y="348" text-anchor="middle" fill="#065F46" font-size="9" font-weight="600" font-family="Times New Roman, Liberation Serif, Times, serif">Recibe None → envía</text>
+  <text x="660" y="361" text-anchor="middle" fill="#0F766E" font-size="8.5" font-family="Times New Roman, Liberation Serif, Times, serif">TelemetrySummary</text>
 </svg>
 """
 
@@ -402,9 +447,9 @@ def build_html() -> str:
     img_compare = _image_data_uri(MACHINES_DIR / "comparacion_maquinas.png")
     img_ecology = _image_data_uri(RESULTS_DIR / "dinamica_poblacional.png")
 
-    snippet_main = html.escape(_read_lines("src/paralelo/main.py", 58, 126))
-    snippet_worker = html.escape(_read_lines("src/paralelo/worker.py", 65, 113))
-    snippet_telemetry = html.escape(_read_lines("src/paralelo/telemetry.py", 75, 125))
+    snippet_main = highlight_python(_read_lines("src/paralelo/main.py", 58, 126))
+    snippet_worker = highlight_python(_read_lines("src/paralelo/worker.py", 65, 113))
+    snippet_telemetry = highlight_python(_read_lines("src/paralelo/telemetry.py", 75, 125))
     cli_capture = html.escape(CLI_CAPTURE_TEXT)
     cli_capture_mac = html.escape(CLI_CAPTURE_MAC_TEXT)
 
@@ -463,8 +508,8 @@ def build_html() -> str:
     size: letter;
     margin: 2.0cm 2.0cm 2.1cm 2.0cm;
     @top-left {{
-      content: "Simulación Ecológica Paralela — Buitres Gyps y Diclofenaco";
-      font-family: "Segoe UI", Arial, sans-serif;
+      content: "Simulación Paralela — Buitres Gyps y Diclofenaco";
+      font-family: "Times New Roman", "Liberation Serif", Times, serif;
       font-size: 8pt;
       color: #64748B;
       border-bottom: 0.5pt solid #CBD5E1;
@@ -472,7 +517,7 @@ def build_html() -> str:
     }}
     @top-right {{
       content: "CUCEI · Programación Paralela y Concurrente";
-      font-family: "Segoe UI", Arial, sans-serif;
+      font-family: "Times New Roman", "Liberation Serif", Times, serif;
       font-size: 8pt;
       color: #64748B;
       border-bottom: 0.5pt solid #CBD5E1;
@@ -480,7 +525,7 @@ def build_html() -> str:
     }}
     @bottom-center {{
       content: "Página " counter(page) " de " counter(pages);
-      font-family: "Segoe UI", Arial, sans-serif;
+      font-family: "Times New Roman", "Liberation Serif", Times, serif;
       font-size: 8.5pt;
       color: #475569;
     }}
@@ -498,8 +543,8 @@ def build_html() -> str:
   }}
 
   body {{
-    font-family: "Segoe UI", "Calibri", Arial, sans-serif;
-    font-size: 10.2pt;
+    font-family: "Times New Roman", "Liberation Serif", Times, serif;
+    font-size: 11pt;
     line-height: 1.5;
     color: #1E293B;
     margin: 0;
@@ -673,12 +718,12 @@ def build_html() -> str:
   }}
 
   .mono {{
-    font-family: "Consolas", "Courier New", monospace;
+    font-family: "Consolas", "Menlo", "Courier New", monospace;
     font-size: 8.8pt;
   }}
 
   code {{
-    font-family: "Consolas", "Courier New", monospace;
+    font-family: "Consolas", "Menlo", "Courier New", monospace;
     font-size: 8.8pt;
     background: #F1F5F9;
     padding: 1pt 3.5pt;
@@ -688,13 +733,13 @@ def build_html() -> str:
 
   /* Código y terminal */
   .code-block {{
-    background: #F8FAFC;
-    border: 1px solid #CBD5E1;
-    border-left: 3.5pt solid #1B365D;
+    background: #1E1E1E;
+    color: #D4D4D4;
+    border: 1px solid #3C3C3C;
     border-radius: 4pt;
     padding: 6pt 9pt;
     margin: 5pt 0 10pt 0;
-    font-family: "Consolas", "Courier New", monospace;
+    font-family: "Consolas", "Menlo", "Courier New", monospace;
     font-size: 7.1pt;
     line-height: 1.24;
     white-space: pre-wrap;
@@ -715,33 +760,42 @@ def build_html() -> str:
   }}
 
   .terminal {{
-    background: #0F172A;
-    color: #E2E8F0;
+    background: #1E1E1E;
+    color: #CCCCCC;
     border-radius: 6pt;
     overflow: hidden;
     margin: 8pt 0 12pt 0;
-    border: 1px solid #334155;
+    border: 1px solid #3C3C3C;
     break-inside: avoid;
   }}
 
   .terminal-bar {{
-    background: #1E293B;
-    color: #94A3B8;
-    font-family: "Consolas", monospace;
+    background: #252526;
+    color: #CCCCCC;
+    font-family: "Consolas", "Menlo", monospace;
     font-size: 8.2pt;
     padding: 4pt 10pt;
-    border-bottom: 1px solid #334155;
+    border-bottom: 1px solid #3C3C3C;
   }}
 
   .terminal pre {{
     margin: 0;
     padding: 8pt 10pt;
-    font-family: "Consolas", "Courier New", monospace;
+    font-family: "Consolas", "Menlo", "Courier New", monospace;
     font-size: 7.4pt;
     line-height: 1.35;
     white-space: pre-wrap;
     word-break: break-word;
   }}
+
+  .tk-kw {{ color: #569CD6; }}
+  .tk-ctl {{ color: #C586C0; }}
+  .tk-str {{ color: #CE9178; }}
+  .tk-com {{ color: #6A9955; }}
+  .tk-num {{ color: #B5CEA8; }}
+  .tk-fn {{ color: #DCDCAA; }}
+  .tk-cls {{ color: #4EC9B0; }}
+  .tk-var {{ color: #9CDCFE; }}
 
   /* Figuras */
   figure {{
@@ -1125,12 +1179,12 @@ def build_html() -> str:
 </p>
 
 <div class="terminal">
-  <div class="terminal-bar">Windows PowerShell — Ejecución verificada en repositorio</div>
+  <div class="terminal-bar">Windows PowerShell</div>
   <pre>{cli_capture}</pre>
 </div>
 
 <div class="terminal">
-  <div class="terminal-bar">macOS Terminal (Apple M1) — Ejecución verificada en repositorio</div>
+  <div class="terminal-bar">macOS Terminal (Apple M1)</div>
   <pre>{cli_capture_mac}</pre>
 </div>
 
