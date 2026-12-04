@@ -71,31 +71,17 @@ Con `--ban-step N` se prohíbe el diclofenaco desde el paso N. Parámetros en `s
 El paso `t+1` lee la grilla `t` y escribe otra (doble búfer), por lo que `step_rows` se reparte por franjas horizontales en la versión paralela.
 
 
-## Lo ya realizado
+## Estado
 
-- Modelo ecológico de 3 especies y versión **secuencial** funcionando, con semilla reproducible y registro de mortalidad por diclofenaco.
-- **Motor paralelo** completo en `src/paralelo/` usando `multiprocessing` (para eludir el GIL):
-  - **Descomposición de dominio** por franjas horizontales de filas sobre `SharedMemory` con doble búfer e intercambio de filas frontera (*halos*).
-  - **Sincronización explícita** por paso con `Barrier` y acumulación global protegida con `Lock` + `Value` fuera del bucle interno.
-  - **Pipeline Productor-Consumidor** mediante `Queue` acotada hacia un proceso dedicado de telemetría (con exportación opcional a CSV).
-- **11 pruebas automatizadas** en `tests/test_equivalence.py`: reproducibilidad, efecto de prohibición en las 3 especies, consistencia de suma, filas no divisibles, `workers > rows`, `steps = 0`, exportación CSV y equivalencia numérica secuencial-paralelo para 1, 2, 4 y 8 procesos.
-- **Benchmarks y gráficas generadas** (`150x150`, `100` pasos, `--seed 42`, promedio de 5 corridas con *warmup* en `Windows-11-10.0.26100-SP0`, `Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz`, 4 núcleos físicos / 8 lógicos, `15.9 GB` RAM, Python `3.14.5`):
+- Modelo de 3 especies de *Gyps* y versión secuencial, con semilla reproducible.
+- Versión paralela con `multiprocessing`: franjas de filas en memoria compartida con doble búfer, `Barrier` por paso, `Lock` para la mortalidad global y una `Queue` hacia un proceso de telemetría.
+- 11 pruebas, incluida la equivalencia numérica secuencial-paralelo con 1, 2, 4 y 8 procesos.
+- Benchmark y gráficas con `build_and_run.sh` (resultados en `results/`, que no se versiona). La tabla de tiempos, speedup y eficiencia está en `docs/Informe_Tecnico_Gyps_Paralelo.pdf`.
 
-| Modo | Procesos | Tiempo promedio (s) | Desv. Est. (s) | Speedup | Eficiencia |
-| --- | --- | --- | --- | --- | --- |
-| `secuencial` | 1 | 7.363411 | 0.583201 | 1.00x | 100.0% |
-| `paralelo_1` | 1 | 7.117530 | 0.308641 | 1.03x | 103.5% |
-| `paralelo_2` | 2 | 3.854334 | 0.108677 | 1.91x | 95.5% |
-| `paralelo_4` | 4 | 2.843005 | 0.100252 | 2.59x | 64.8% |
-| `paralelo_8` | 8 | 3.380443 | 0.164038 | 2.18x | 27.2% |
+## Pendiente
 
-- Resultado ecológico de referencia (`150x150`, `100` pasos, `--seed 42`): sin prohibición quedan `2,745.6` buitres (`G.bengalensis=1231.6`, `G.indicus=940.7`, `G.tenuirostris=573.2`); con `--ban-step 20`, se recuperan a `276,127.5` (`G.bengalensis=151852.4`, `G.indicus=83077.4`, `G.tenuirostris=41197.7`).
-- Salidas generadas en `results/`: `benchmark.csv`, `population_dynamics.csv`, `hardware_info.txt`, `tiempo_vs_procesos.png`, `speedup.png` y `dinamica_poblacional.png`.
-
-## Qué sigue
-
-- Redacción del **Documento Técnico PDF** (20% de la calificación).
-- Diseño de diapositivas y ensayos para la **Presentación oral y demostración en vivo** (10% de la calificación).
+- Capturas de ejecución y datos finales de portada del PDF.
+- Presentación oral y demostración en vivo.
 
 ## Arquitectura paralela
 

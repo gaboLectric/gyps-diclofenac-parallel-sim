@@ -52,6 +52,19 @@ def get_hardware_info() -> dict[str, str]:
     physical_cores = "Desconocido"
     ram = "Desconocida"
 
+    if sys.platform == "darwin":
+        import subprocess
+
+        def sysctl(name: str) -> str | None:
+            out = subprocess.run(["sysctl", "-n", name], capture_output=True, text=True)
+            return out.stdout.strip() if out.returncode == 0 and out.stdout.strip() else None
+
+        processor = sysctl("machdep.cpu.brand_string") or processor
+        physical_cores = sysctl("hw.physicalcpu") or physical_cores
+        mem = sysctl("hw.memsize")
+        if mem:
+            ram = f"{int(mem) / 1024**3:.1f} GB"
+
     if sys.platform == "win32":
         import ctypes
         import ctypes.wintypes
