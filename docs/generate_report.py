@@ -36,7 +36,7 @@ DELIVERY_DATE = "4 de Diciembre de 2026"
 MEMBERS: list[tuple[str, str, str]] = [
     ("Rogelio Valdez Cuevas", "219468684", "Modelo de 3 especies, motor paralelo, pruebas y benchmark"),
     ("Gabriel Isaí Alcaraz Suarez", "219417867", "Arquitectura inicial, modelo ecológico y versión secuencial"),
-    ("Erick Saúl Padilla", "[Pendiente]", "Documentación técnica, análisis y presentación oral"),
+    ("Erick Saúl Padilla Franco", "219518302", "Documentación técnica, análisis y presentación oral"),
 ]
 
 CLI_CAPTURE_TEXT = """$ python -m unittest discover -s tests -v
