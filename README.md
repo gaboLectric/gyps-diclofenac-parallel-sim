@@ -79,10 +79,6 @@ El paso `t+1` lee la grilla `t` y escribe otra (doble búfer), por lo que `step_
 - 11 pruebas, incluida la equivalencia numérica secuencial-paralelo con 1, 2, 4 y 8 procesos.
 - Benchmark y gráficas con `build_and_run.sh` (resultados en `results/`, que no se versiona). Los resultados de referencia de cada equipo (i7-7700HQ en Windows y Apple M1 en macOS) están en `docs/resultados/` y la tabla comparativa en `docs/Informe_Tecnico_Gyps_Paralelo.pdf`.
 
-## Pendiente
-
-- Capturas de ejecución y datos finales de portada del PDF.
-- Presentación oral y demostración en vivo.
 
 ## Arquitectura paralela
 
